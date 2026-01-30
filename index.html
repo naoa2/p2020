@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>Analytics Task Engine</title>
+    <link href="https://fonts.googleapis.com" rel="stylesheet">
+    <style>
+        :root {
+            --blue: #00d2ff; --pink: #ff007f; --green: #0dff72; --yellow: #ffe138;
+            --bg: #050508; --panel: rgba(255, 255, 255, 0.05); --text: #fff;
+            --accent: var(--blue); --shadow: 0 0 20px var(--accent);
+        }
+
+        /* --- Dummy Layer (Infinite Calc) --- */
+        #dummy-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #f0f0f0; color: #333; font-family: 'Courier New', monospace;
+            padding: 20px; z-index: 9999; overflow: hidden; display: block;
+        }
+
+        /* --- Auth Layer --- */
+        #auth-layer {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 10000; justify-content: center; align-items: center; flex-direction: column;
+        }
+        #auth-input { 
+            background: transparent; border: 2px solid var(--accent); color: var(--accent); 
+            padding: 15px; font-size: 2rem; text-align: center; outline: none; box-shadow: var(--shadow);
+            font-family: 'Orbitron';
+        }
+
+        /* --- Main Visualizer UI --- */
+        body { background-color: var(--bg); color: var(--text); font-family: 'Orbitron', sans-serif; margin: 0; overflow: hidden; }
+        #main-ui { display: none; }
+        
+        #menu {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh; background: radial-gradient(circle at center, var(--panel) 0%, transparent 80%);
+        }
+        h1 { 
+            font-size: 5rem; font-weight: 900; letter-spacing: 15px; margin: 0;
+            color: var(--accent); text-shadow: 0 0 30px var(--accent);
+        }
+        
+        .btn-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 40px; }
+        .btn {
+            padding: 20px 40px; font-size: 1.2rem; background: transparent; color: var(--text);
+            border: 2px solid var(--accent); cursor: pointer; transition: 0.3s;
+            position: relative; overflow: hidden; text-transform: uppercase;
+        }
+        .btn:hover { background: var(--accent); color: #000; box-shadow: 0 0 50px var(--accent); transform: scale(1.05); }
+
+        #game-view { display: none; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+        canvas { background: #000; border: 4px solid var(--accent); border-radius: 8px; box-shadow: 0 0 40px rgba(0,210,255,0.3); }
+        .hud-bar { width: 90%; display: flex; justify-content: space-between; font-size: 2.5rem; margin-bottom: 20px; font-weight: 900; text-shadow: var(--shadow); }
+        
+        .modal { 
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9); border: 4px solid var(--green); padding: 50px; z-index: 100; text-align: center;
+            box-shadow: 0 0 100px var(--green);
+        }
+    </style>
+</head>
+<body>
+
+<!-- 1. Dummy -->
+<div id="dummy-layer"><div id="calc-container"></div></div>
+
+<!-- 2. Auth -->
+<div id="auth-layer">
+    <div style="color: var(--accent); font-family: 'Orbitron'; margin-bottom: 20px;">KEY_IDENTIFICATION_REQUIRED</div>
+    <input type="password" id="auth-input">
+</div>
+
+<!-- 3. Visualizer -->
+<div id="main-ui">
+    <div id="menu">
+        <h1>ANALYZER</h1>
+        <div class="btn-grid">
+            <button class="btn" onclick="Core.launch('tetris1')">1P_ARRAY</button>
+            <button class="btn" onclick="Core.launch('tetris2')">2P_SYNC_MOD</button>
+            <button class="btn" onclick="UI.showVector()">VECTOR_FLUX</button>
+            <button class="btn" style="border-color:var(--pink)" onclick="Core.launch('survivor')">RUNTIME_ALGO</button>
+        </div>
+        <button class="btn" style="margin-top:40px; font-size:0.8rem; border-color:#444;" onclick="location.reload()">DUMMY_RETURN</button>
+    </div>
+
+    <div id="game-view">
+        <div class="hud-bar"><div id="hud-left"></div><div id="hud-right"></div></div>
+        <div id="stage" style="display:flex; gap:30px;"></div>
+        <button class="btn" style="margin-top:30px; border-color:var(--pink)" onclick="location.reload()">TERMINATE_SYNC</button>
+    </div>
+
+    <div id="modal-vector" class="modal">
+        <h2 style="color:var(--blue)">VECTOR_PARAMETER</h2>
+        <div class="btn-grid">
+            <button class="btn" onclick="Core.launch('tennis-cpu')">vs_LOCAL</button>
+            <button class="btn" onclick="Core.launch('tennis-2p')">vs_NETWORK</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- Auth Logic ---
+const startDummy = () => {
+    const c = document.getElementById('calc-container');
+    setInterval(() => {
+        const div = document.createElement('div');
+        div.innerText = `PROCESS_${Math.random().toString(16).slice(2)}: ${Math.random()*1000} * ${Math.random()*1000} = ${(Math.random()*1000000).toFixed(2)}`;
+        c.prepend(div); if(c.children.length > 60) c.lastChild.remove();
+    }, 80);
+};
+startDummy();
+
+window.addEventListener('keydown', e => {
+    if(e.ctrlKey && e.shiftKey && (e.key === '2' || e.key === '"')) {
+        document.getElementById('auth-layer').style.display = 'flex';
+        document.getElementById('auth-input').focus();
+    }
+    Core.keys[e.code] = true;
+});
+window.addEventListener('keyup', e => Core.keys[e.code] = false);
+
+document.getElementById('auth-input').addEventListener('keypress', e => {
+    if(e.key === 'Enter' && e.target.value === 'asdfghjk') {
+        document.getElementById('dummy-layer').style.display = 'none';
+        document.getElementById('auth-layer').style.display = 'none';
+        document.getElementById('main-ui').style.display = 'block';
+    }
+});
+
+// --- Logic Implementation ---
+const SHAPES = [null,[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],[[2,0,0],[2,2,2],[0,0,0]],[[0,0,3],[3,3,3],[0,0,0]],[[4,4],[4,4]],[[5,5,0],[0,5,5],[0,0,0]],[[0,6,6],[6,6,0],[0,0,0]],[[0,7,0],[7,7,7],[0,0,0]]];
+const COLORS = [null, '#00d2ff', '#ff8e0d', '#3a47ff', '#ffe138', '#ff007f', '#0dff72', '#f538ff'];
+
+const UI = { showVector: () => document.getElementById('modal-vector').style.display = 'block' };
+
+const Core = {
+    mode: '', instances: [], keys: {}, lastT: 0,
+    launch(m) {
+        this.mode = m; document.getElementById('menu').style.display = 'none';
+        document.getElementById('modal-vector').style.display = 'none';
+        document.getElementById('game-view').style.display = 'flex';
+        const stg = document.getElementById('stage'); stg.innerHTML = '';
+        this.instances = []; this.lastT = performance.now();
+        
+        if(m.startsWith('tetris')) {
+            this.instances.push(new Tetris(stg, 0));
+            if(m === 'tetris2') this.instances.push(new Tetris(stg, 1));
+            requestAnimationFrame(t => this.loop(t));
+        } else if(m.startsWith('tennis')) {
+            this.instances.push(new Tennis(stg, m === 'tennis-2p'));
+        } else if(m === 'survivor') {
+            this.instances.push(new Survivor(stg));
+        }
+    },
+    loop(t) {
+        if(!this.mode.startsWith('tetris')) return;
+        const dt = t - this.lastT; this.lastT = t;
+        this.instances.forEach(i => { i.update(dt); i.draw(); });
+        document.getElementById('hud-left').innerText = `NODE_1: ${this.instances[0].score}`;
+        if(this.instances[1]) document.getElementById('hud-right').innerText = `NODE_2: ${this.instances[1].score}`;
+        requestAnimationFrame(t => this.loop(t));
+    },
+    over(s) { alert(`DATA_STREAM_FINISHED: ${s}`); location.reload(); }
+};
+
+class Tetris {
+    constructor(c, i) {
+        this.cvs = document.createElement('canvas'); this.cvs.width = 240; this.cvs.height = 480;
+        this.ctx = this.cvs.getContext('2d'); this.ctx.scale(24, 24); c.appendChild(this.cvs);
+        this.idx = i; this.matrix = Array.from({length: 20}, () => Array(10).fill(0));
+        this.score = 0; this.timer = 0; this.piece = this.reset();
+    }
+    reset() { const id = Math.random()*7+1|0; return {pos:{x:3,y:0}, m:SHAPES[id], c:COLORS[id]}; }
+    draw() {
+        this.ctx.fillStyle = '#000'; this.ctx.fillRect(0,0,10,20);
+        this.matrix.forEach((r,y)=>r.forEach((v,x)=>{ if(v!==0){ this.ctx.fillStyle=v===8?'#333':COLORS[v]; this.ctx.fillRect(x,y,1,1); }}));
+        this.piece.m.forEach((r,y)=>r.forEach((v,x)=>{ if(v!==0){ this.ctx.fillStyle=this.piece.c; this.ctx.fillRect(x+this.piece.pos.x,y+this.piece.pos.y,1,1); }}));
+    }
+    update(dt) {
+        this.timer += dt; if(this.timer > 800) this.drop();
+        const k = Core.keys;
+        if(this.idx===0) {
+            if(k['ArrowLeft']) this.move(-1); if(k['ArrowRight']) this.move(1);
+            if(k['ArrowDown']) this.drop(); if(k['ArrowUp']) {this.rot(); k['ArrowUp']=false;}
+        } else {
+            if(k['KeyA']) this.move(-1); if(k['KeyD']) this.move(1);
+            if(k['KeyS']) this.drop(); if(k['KeyW']) {this.rot(); k['KeyW']=false;}
+        }
+    }
+    move(d) { this.piece.pos.x += d; if(this.coll()) this.piece.pos.x -= d; Core.keys[this.idx===0?(d<0?'ArrowLeft':'ArrowRight'):(d<0?'KeyA':'KeyD')]=false; }
+    rot() { const m = this.piece.m; for(let y=0; y<m.length; y++)for(let x=0; x<y; x++)[m[x][y],m[y][x]]=[m[y][x],m[x][y]]; m.forEach(r=>r.reverse()); if(this.coll()) m.forEach(r=>r.reverse()); }
+    drop() { this.piece.pos.y++; if(this.coll()){ this.piece.pos.y--; this.merge(); this.sweep(); this.piece=this.reset(); if(this.coll()) Core.over(this.score); } this.timer=0; }
+    coll() { const [m,o]=[this.piece.m,this.piece.pos]; for(let y=0;y<m.length;y++)for(let x=0;x<m[y].length;x++)if(m[y][x]!==0&&(this.matrix[y+o.y]&&this.matrix[y+o.y][x+o.x])!==0)return true; return false; }
+    merge() { this.piece.m.forEach((r,y)=>r.forEach((v,x)=>{if(v!==0)this.matrix[y+this.piece.pos.y][x+this.piece.pos.x]=v;})); }
+    sweep() {
+        let lines = 0;
+        outer: for(let y=this.matrix.length-1; y>0; y--) {
+            for(let x=0; x<this.matrix[y].length; x++) if(this.matrix[y][x]===0) continue outer;
+            this.matrix.splice(y,1); this.matrix.unshift(Array(10).fill(0)); lines++; y++;
+        }
+        if(lines > 0) {
+            this.score += lines*100;
+            // 2P対戦時のお邪魔ブロック (2ライン以上で相手に送る)
+            if(Core.instances.length > 1 && lines >= 2) {
+                const target = Core.instances[this.idx === 0 ? 1 : 0];
+                target.receiveGarbage(lines - 1);
+            }
+        }
+    }
+    receiveGarbage(n) {
+        for(let i=0; i<n; i++) {
+            this.matrix.shift();
+            const row = Array(10).fill(8); row[Math.random()*10|0] = 0;
+            this.matrix.push(row);
+        }
+    }
+}
+
+class Tennis {
+    constructor(c, p2) {
+        this.cvs = document.createElement('canvas'); this.cvs.width=800; this.cvs.height=500;
+        this.ctx = this.cvs.getContext('2d'); c.appendChild(this.cvs);
+        this.p2p = p2; this.p1={y:210,s:0}; this.p2={y:210,s:0}; this.b={x:400,y:250,vx:6,vy:4}; this.run();
+    }
+    run() { if(Core.mode.startsWith('tennis')){ this.upd(); this.drw(); requestAnimationFrame(()=>this.run()); } }
+    upd() {
+        if(Core.keys['KeyW'] && this.p1.y > 0) this.p1.y-=8; if(Core.keys['KeyS'] && this.p1.y < 420) this.p1.y+=8;
+        if(this.p2p){ if(Core.keys['ArrowUp'] && this.p2.y > 0) this.p2.y-=8; if(Core.keys['ArrowDown'] && this.p2.y < 420) this.p2.y+=8; }
+        else this.p2.y += (this.b.y-(this.p2.y+40))*0.15;
+        this.b.x+=this.b.vx; this.b.y+=this.b.vy;
+        if(this.b.y<0||this.b.y>490) this.b.vy*=-1.02;
+        if((this.b.x<25 && this.b.y>this.p1.y && this.b.y<this.p1.y+80) || (this.b.x>765 && this.b.y>this.p2.y && this.b.y<this.p2.y+80)) this.b.vx*=-1.05;
+        if(this.b.x<0){ this.p2.s++; this.rst(); } if(this.b.x>800){ this.p1.s++; this.rst(); }
+        if(this.p1.s>=5||this.p2.s>=5) Core.over(`${this.p1.s}-${this.p2.s}`);
+    }
+    rst(){ this.b={x:400,y:250,vx:6*(Math.random()>0.5?1:-1),vy:4}; }
+    drw(){
+        this.ctx.fillStyle='#000'; this.ctx.fillRect(0,0,800,500); this.ctx.fillStyle=COLORS[1];
+        this.ctx.shadowBlur=20; this.ctx.shadowColor=COLORS[1];
+        this.ctx.fillRect(10,this.p1.y,15,80); this.ctx.fillRect(775,this.p2.y,15,80);
+        this.ctx.fillStyle='#fff'; this.ctx.fillRect(this.b.x,this.b.y,10,10);
+        document.getElementById('hud-left').innerText="P1:"+this.p1.s; document.getElementById('hud-right').innerText="P2:"+this.p2.s;
+    }
+}
+
+class Survivor {
+    constructor(c) {
+        this.cvs=document.createElement('canvas'); this.cvs.width=600; this.cvs.height=600;
+        this.ctx=this.cvs.getContext('2d'); c.appendChild(this.cvs);
+        this.p={x:300,y:300,hp:100}; this.e=[]; this.score=0; this.run();
+    }
+    run() { if(Core.mode==='survivor'){ this.upd(); this.drw(); requestAnimationFrame(()=>this.run()); } }
+    upd() {
+        const k=Core.keys; if(k['ArrowUp']||k['KeyW'])this.p.y-=5; if(k['ArrowDown']||k['KeyS'])this.p.y+=5; if(k['ArrowLeft']||k['KeyA'])this.p.x-=5; if(k['ArrowRight']||k['KeyD'])this.p.x+=5;
+        if(Math.random()<0.08) this.e.push({x:Math.random()*600,y:Math.random()*600,s:2.5});
+        this.e.forEach(i=>{const dx=this.p.x-i.x,dy=this.p.y-i.y,d=Math.sqrt(dx*dx+dy*dy); i.x+=dx/d*i.s;i.y+=dy/d*i.s; if(d<20)this.p.hp-=0.8;});
+        this.score++; if(this.p.hp<=0) Core.over(this.score);
+    }
+    drw() {
+        this.ctx.fillStyle='#050508'; this.ctx.fillRect(0,0,600,600);
+        this.ctx.shadowBlur=15; this.ctx.shadowColor=COLORS[1]; this.ctx.fillStyle=COLORS[1];
+        this.ctx.beginPath(); this.ctx.arc(this.p.x,this.p.y,12,0,Math.PI*2); this.ctx.fill();
+        this.ctx.shadowColor=COLORS[5]; this.ctx.fillStyle=COLORS[5];
+        this.ctx.shadowBlur=5; this.e.forEach(i=>this.ctx.fillRect(i.x,i.y,18,18));
+        document.getElementById('hud-left').innerText="HP:"+Math.ceil(this.p.hp)+"%"; document.getElementById('hud-right').innerText="METRIC:"+this.score;
+    }
+}
+</script>
+</body>
+</html>
